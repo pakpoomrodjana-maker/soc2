@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   FileQuestion,
   Loader2,
   Plus,
+  Search,
   TriangleAlert,
 } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api";
@@ -22,7 +23,23 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
@@ -35,6 +52,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 const OPTION_KEYS = ["A", "B", "C", "D"];
+
+const ROW_OPTIONS = ["5", "10", "25", "50", "100"];
 
 type QuestionForm = {
   id?: string;
@@ -83,9 +102,60 @@ export default function AdminQuestionsPage() {
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<QuestionForm>(emptyForm);
+  const [customCategory, setCustomCategory] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
+  const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState("5");
+
+  const categories = useMemo(
+    () =>
+      Array.from(new Set(questions.map((item) => item.category))).sort(
+        (a, b) => a.localeCompare(b, "th"),
+      ),
+    [questions],
+  );
+
+  const filtered = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    return questions.filter((item) => {
+      if (category !== "all" && item.category !== category) {
+        return false;
+      }
+      if (status === "active" && !item.isActive) {
+        return false;
+      }
+      if (status === "inactive" && item.isActive) {
+        return false;
+      }
+      if (keyword) {
+        const haystack =
+          `${item.questionText} ${item.controlCode} ${item.category}`.toLowerCase();
+        if (!haystack.includes(keyword)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [questions, query, category, status]);
+
+  const pageSize = Number(rowsPerPage);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const rangeStart = filtered.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const rangeEnd = Math.min(safePage * pageSize, filtered.length);
+
+  function resetFilters() {
+    setQuery("");
+    setCategory("all");
+    setStatus("all");
+    setPage(1);
+  }
 
   async function loadQuestions() {
     const data = await apiFetch<AdminQuestion[]>("/admin/questions");
@@ -123,12 +193,14 @@ export default function AdminQuestionsPage() {
   function openCreate() {
     setForm(emptyForm());
     setFormError("");
+    setCustomCategory(false);
     setOpen(true);
   }
 
   function openEdit(question: AdminQuestion) {
     setForm(formFromQuestion(question));
     setFormError("");
+    setCustomCategory(false);
     setOpen(true);
   }
 
@@ -143,6 +215,12 @@ export default function AdminQuestionsPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!form.category.trim()) {
+      setFormError(
+        customCategory ? "กรุณากรอกชื่อหมวดใหม่" : "กรุณาเลือกหมวดหมู่",
+      );
+      return;
+    }
     setSaving(true);
     setFormError("");
     const payload = {
@@ -179,27 +257,8 @@ export default function AdminQuestionsPage() {
     }
   }
 
-  async function handleDeactivate(question: AdminQuestion) {
-    setError("");
-    setNotice("");
-    try {
-      const updated = await apiFetch<AdminQuestion>(
-        `/admin/questions/${question.id}`,
-        { method: "DELETE" },
-      );
-      setQuestions((current) =>
-        current.map((item) => (item.id === updated.id ? updated : item)),
-      );
-      setNotice("ปิดใช้งานโจทย์แล้ว");
-    } catch (caught: unknown) {
-      setError(
-        caught instanceof ApiError ? caught.message : "ปิดใช้งานโจทย์ไม่สำเร็จ",
-      );
-    }
-  }
-
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8">
+    <main className="mx-auto w-full max-w-7xl px-4 py-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-medium tracking-[0.14em] text-primary">
@@ -250,57 +309,188 @@ export default function AdminQuestionsPage() {
           </div>
         </div>
       ) : (
-        <div className="mt-6 overflow-hidden rounded-lg border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="min-w-56">คำถาม</TableHead>
-                <TableHead>หมวด</TableHead>
-                <TableHead>รหัสควบคุม</TableHead>
-                <TableHead>สถานะ</TableHead>
-                <TableHead className="text-right">การจัดการ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {questions.map((question) => (
-                <TableRow key={question.id}>
-                  <TableCell className="max-w-md whitespace-normal">
-                    {question.questionText}
-                  </TableCell>
-                  <TableCell>{question.category}</TableCell>
-                  <TableCell>{question.controlCode}</TableCell>
-                  <TableCell>
-                    {question.isActive ? (
-                      <Badge>ใช้งาน</Badge>
-                    ) : (
-                      <Badge variant="outline">ปิดใช้งาน</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openEdit(question)}
-                      >
-                        แก้ไข
-                      </Button>
-                      {question.isActive ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeactivate(question)}
-                        >
-                          ปิดใช้งาน
-                        </Button>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="question-search">ค้นหาโจทย์</Label>
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="question-search"
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="ค้นหาคำถามหรือรหัสควบคุม"
+                  className="pl-8"
+                />
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="question-category">หมวด</Label>
+              <Select
+                value={category}
+                onValueChange={(value) => {
+                  setCategory(value);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger id="question-category" className="w-full">
+                  <SelectValue placeholder="ทุกหมวด" />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  <SelectItem value="all">ทุกหมวด</SelectItem>
+                  {categories.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="question-status">สถานะ</Label>
+              <Select
+                value={status}
+                onValueChange={(value) => {
+                  setStatus(value);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger id="question-status" className="w-full">
+                  <SelectValue placeholder="ทุกสถานะ" />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  <SelectItem value="all">ทุกสถานะ</SelectItem>
+                  <SelectItem value="active">ใช้งาน</SelectItem>
+                  <SelectItem value="inactive">ปิดใช้งาน</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Field orientation="vertical" className="gap-2">
+              <FieldLabel htmlFor="question-rows-per-page">
+                แถวต่อหน้า
+              </FieldLabel>
+              <Select
+                value={rowsPerPage}
+                onValueChange={(value) => {
+                  setRowsPerPage(value);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="w-full" id="question-rows-per-page">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper" align="start">
+                  <SelectGroup>
+                    {ROW_OPTIONS.map((option) => (
+                      <SelectItem key={option} value={option}>
+                        {option}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="mt-4 flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center">
+              <div>
+                <p className="font-medium">ไม่พบโจทย์ตามเงื่อนไข</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  ลองเปลี่ยนคำค้น หมวด หรือสถานะ
+                </p>
+              </div>
+              <Button variant="outline" size="sm" onClick={resetFilters}>
+                ล้างตัวกรอง
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="mt-4 overflow-hidden rounded-lg border bg-card">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="min-w-56">คำถาม</TableHead>
+                      <TableHead>หมวด</TableHead>
+                      <TableHead>รหัสควบคุม</TableHead>
+                      <TableHead>สถานะ</TableHead>
+                      <TableHead className="text-right">การจัดการ</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paged.map((question) => (
+                      <TableRow key={question.id}>
+                        <TableCell className="max-w-md whitespace-normal">
+                          {question.questionText}
+                        </TableCell>
+                        <TableCell>{question.category}</TableCell>
+                        <TableCell>{question.controlCode}</TableCell>
+                        <TableCell>
+                          {question.isActive ? (
+                            <Badge>ใช้งาน</Badge>
+                          ) : (
+                            <Badge variant="outline">ปิดใช้งาน</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEdit(question)}
+                          >
+                            แก้ไข
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between gap-4">
+                <p className="text-xs text-muted-foreground" role="status">
+                  {`แสดง ${rangeStart}–${rangeEnd} จาก ${filtered.length} ข้อ`}
+                </p>
+                {totalPages > 1 ? (
+                  <Pagination className="mx-0 w-auto">
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        href="#"
+                        aria-disabled={safePage === 1}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          if (safePage > 1) {
+                            setPage(safePage - 1);
+                          }
+                        }}
+                      />
+                    </PaginationItem>
+                    <PaginationItem>
+                      <PaginationNext
+                        href="#"
+                        aria-disabled={safePage === totalPages}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          if (safePage < totalPages) {
+                            setPage(safePage + 1);
+                          }
+                        }}
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+                ) : null}
+              </div>
+            </>
+          )}
+        </>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -328,15 +518,41 @@ export default function AdminQuestionsPage() {
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="category">หมวดหมู่</Label>
-                <Input
-                  id="category"
-                  value={form.category}
-                  onChange={(event) =>
-                    setForm({ ...form, category: event.target.value })
-                  }
-                  placeholder="เช่น Security"
-                  required
-                />
+                <Select
+                  value={customCategory ? "__new" : form.category}
+                  onValueChange={(value) => {
+                    if (value === "__new") {
+                      setCustomCategory(true);
+                      setForm({ ...form, category: "" });
+                    } else {
+                      setCustomCategory(false);
+                      setForm({ ...form, category: value });
+                    }
+                  }}
+                >
+                  <SelectTrigger id="category" className="w-full">
+                    <SelectValue placeholder="เลือกหมวด" />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    {categories.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {item}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="__new">+ หมวดใหม่…</SelectItem>
+                  </SelectContent>
+                </Select>
+                {customCategory ? (
+                  <Input
+                    id="category-new"
+                    value={form.category}
+                    onChange={(event) =>
+                      setForm({ ...form, category: event.target.value })
+                    }
+                    placeholder="เช่น Security"
+                    aria-label="ชื่อหมวดใหม่"
+                  />
+                ) : null}
               </div>
             </div>
 

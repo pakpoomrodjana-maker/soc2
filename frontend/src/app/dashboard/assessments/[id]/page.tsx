@@ -127,18 +127,14 @@ export default function AssessmentDetailPage() {
             ผ่าน
           </Badge>
         ) : (
-          <Badge variant="outline" className="gap-1">
+          <Badge variant="destructive" className="gap-1">
             <XCircle className="size-3.5" aria-hidden="true" />
             ไม่ผ่าน
           </Badge>
         )}
       </div>
 
-      <Card
-        className={`mt-4 overflow-hidden border-t-4 ${
-          assessment.isPassed ? "border-t-primary" : "border-t-destructive"
-        }`}
-      >
+      <Card className="mt-4">
         <CardContent className="grid gap-4 sm:grid-cols-3 sm:divide-x">
           <div>
             <p className="text-sm text-muted-foreground">คะแนนรวม</p>
@@ -148,7 +144,11 @@ export default function AssessmentDetailPage() {
           </div>
           <div className="sm:pl-6">
             <p className="text-sm text-muted-foreground">ร้อยละ</p>
-            <p className="mt-1 text-4xl font-semibold tracking-tight">
+            <p
+              className={`mt-1 text-4xl font-semibold tracking-tight ${
+                assessment.isPassed ? "text-primary" : "text-destructive"
+              }`}
+            >
               {formatPercentage(assessment.percentage)}
             </p>
           </div>
@@ -205,9 +205,7 @@ export default function AssessmentDetailPage() {
           {assessment.answers.map((answer, index) => (
             <li
               key={answer.id || answer.questionId}
-              className={`rounded-lg border border-l-2 bg-card px-4 py-4 ${
-                answer.isCorrect ? "border-l-primary" : "border-l-destructive"
-              }`}
+              className="rounded-lg border bg-card px-4 py-4"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium">ข้อ {index + 1}</span>
@@ -230,24 +228,39 @@ export default function AssessmentDetailPage() {
 
               <p className="mt-2 leading-relaxed">{answer.question.questionText}</p>
 
-              <div className="mt-3 grid gap-1.5 text-sm">
-                <p>
-                  <span className="text-muted-foreground">คำตอบของคุณ: </span>
-                  {optionText(answer.question.options, answer.selectedOption)}
-                </p>
-                <p>
-                  <span className="text-muted-foreground">คำตอบที่ถูก: </span>
-                  <span className="font-medium">
-                    {optionText(
-                      answer.question.options,
-                      answer.question.correctOption,
-                    )}
-                  </span>
-                </p>
-              </div>
+              {answer.isCorrect ? (
+                <div className="mt-3 rounded-md border border-primary/25 bg-primary/5 px-3 py-2 text-sm">
+                  <p className="text-xs text-muted-foreground">
+                    คำตอบที่ถูก (คุณตอบถูก)
+                  </p>
+                  <p className="mt-0.5 font-medium">
+                    {optionText(answer.question.options, answer.selectedOption)}
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-3 grid gap-2 text-sm">
+                  <div className="rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2">
+                    <p className="text-xs text-muted-foreground">
+                      คำตอบของคุณ (ผิด)
+                    </p>
+                    <p className="mt-0.5">
+                      {optionText(answer.question.options, answer.selectedOption)}
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-primary/25 bg-primary/5 px-3 py-2">
+                    <p className="text-xs text-muted-foreground">คำตอบที่ถูก</p>
+                    <p className="mt-0.5 font-medium">
+                      {optionText(
+                        answer.question.options,
+                        answer.question.correctOption,
+                      )}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {answer.question.explanation ? (
-                <div className="mt-3 rounded-md border-l-2 border-primary bg-primary/5 px-3 py-2.5 text-sm">
+                <div className="mt-3 rounded-md border border-primary/20 bg-primary/5 px-3 py-2.5 text-sm">
                   <p className="flex items-center gap-1.5 font-medium">
                     <Lightbulb className="size-3.5 text-primary" aria-hidden="true" />
                     คำอธิบาย

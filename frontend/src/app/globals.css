@@ -138,6 +138,16 @@
   }
 }
 
+@media print {
+  header,
+  footer {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {

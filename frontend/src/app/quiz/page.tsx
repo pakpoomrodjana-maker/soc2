@@ -83,7 +83,7 @@ export default function QuizPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-8">
+    <main className="mx-auto w-full max-w-4xl px-4 py-8">
       <div className="flex flex-col gap-3">
         <p className="text-xs font-medium tracking-[0.14em] text-primary">
           แบบทดสอบ

@@ -34,9 +34,9 @@ function SiteHeader() {
   const homeHref = profile?.role === "admin" ? "/admin" : "/quiz";
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+    <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 print:hidden">
       <div className="h-0.5 bg-primary" />
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
         <Link href={homeHref} className="flex min-w-0 items-center gap-2.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <ShieldCheck className="size-5" aria-hidden="true" />
@@ -85,7 +85,7 @@ function SiteHeader() {
       </div>
 
       <div className="border-t">
-        <nav className="no-scrollbar mx-auto flex max-w-6xl items-center gap-6 overflow-x-auto px-4">
+        <nav className="no-scrollbar mx-auto flex max-w-7xl items-center gap-6 overflow-x-auto px-4">
           <Link href="/quiz" className={navLinkClass(pathname === "/quiz")}>
             ทำแบบทดสอบ
           </Link>
@@ -130,8 +130,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <SiteHeader />
       <div className="flex-1">{children}</div>
-      <footer className="border-t bg-background">
-        <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+      <footer className="border-t bg-background print:hidden">
+        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>แบบทดสอบความรู้ SOC 2</span>
           <span>
             ผลและความเห็นแสดงเฉพาะเจ้าของบัญชีและผู้ดูแลระบบ
