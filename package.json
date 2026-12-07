@@ -1,0 +1,17 @@
+{
+  "name": "soc2",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Soc2 starter: Next.js frontend + NestJS backend",
+  "scripts": {
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run start:dev -- --env-file .env",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "npm --prefix backend run build",
+    "lint:frontend": "npm --prefix frontend run lint",
+    "test:backend": "npm --prefix backend test"
+  },
+  "dependencies": {
+    "@supabase/server": "^1.9.2"
+  }
+}
